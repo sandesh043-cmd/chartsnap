@@ -1,0 +1,163 @@
+<Window x:Class="ChartSnap.Views.AnnotationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ChartSnap Editor"
+        Icon="/Resources/app.ico"
+        Background="{StaticResource BgBrush}"
+        WindowStartupLocation="CenterScreen"
+        WindowState="Maximized"
+        KeyDown="Window_KeyDown">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="8,4">
+            <DockPanel>
+                <!-- Close docked right -->
+                <Button x:Name="CloseBtn" Content="✕ Close" Style="{StaticResource AccentButton}"
+                        Click="CloseBtn_Click" ToolTip="Close editor (Esc)"
+                        DockPanel.Dock="Right" Margin="6,0,0,0" />
+
+                <!-- Everything else flows left-to-right -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Tool buttons -->
+                    <StackPanel x:Name="ToolPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ToggleButton x:Name="PointerTool" Style="{StaticResource ToolButton}"
+                                      IsChecked="True" Click="Tool_Click" Tag="Pointer"
+                                      ToolTip="Select / Move" Margin="1,0">
+                            <TextBlock Text="⇱" FontSize="18" FontWeight="Bold" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="ArrowTool" Style="{StaticResource ToolButton}"
+                                      Click="Tool_Click" Tag="Arrow"
+                                      ToolTip="Arrow" Margin="1,0">
+                            <TextBlock Text="↗" FontSize="18" FontWeight="Bold" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="RectTool" Style="{StaticResource ToolButton}"
+                                      Click="Tool_Click" Tag="Rectangle"
+                                      ToolTip="Rectangle" Margin="1,0">
+                            <TextBlock Text="▭" FontSize="18" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="SpeechTool" Style="{StaticResource ToolButton}"
+                                      Click="Tool_Click" Tag="SpeechBubbleArrow"
+                                      ToolTip="Arrow with text box" Margin="1,0">
+                            <TextBlock Text="💬" FontSize="16" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="NumberArrowTool" Style="{StaticResource ToolButton}"
+                                      Click="Tool_Click" Tag="NumberedArrow"
+                                      ToolTip="Arrow with number" Margin="1,0">
+                            <TextBlock Text="#↗" FontSize="14" FontWeight="Bold" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="TextTool" Style="{StaticResource ToolButton}"
+                                      Click="Tool_Click" Tag="Text"
+                                      ToolTip="Text box" Margin="1,0">
+                            <TextBlock Text="T" FontSize="18" FontWeight="Bold" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="CounterTool" Style="{StaticResource ToolButton}"
+                                      Click="Tool_Click" Tag="Counter"
+                                      ToolTip="Counter (auto-increment)" Margin="1,0">
+                            <Grid>
+                                <Ellipse Width="22" Height="22" Stroke="White" StrokeThickness="1.5" />
+                                <TextBlock Text="1" FontSize="13" FontWeight="Bold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </ToggleButton>
+                    </StackPanel>
+
+                    <!-- Separator -->
+                    <Rectangle Width="1" Height="28" Fill="{StaticResource BorderBrush}" Margin="10,0" VerticalAlignment="Center" />
+
+                    <!-- Color picker swatches -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton x:Name="ColorRed" GroupName="AnnotationColor"
+                                     Click="Color_Click" Tag="#FFFF3333"
+                                     Style="{StaticResource ColorSwatchButton}">
+                            <Ellipse Width="20" Height="20" Fill="#FFFF3333" />
+                        </RadioButton>
+                        <RadioButton x:Name="ColorYellow" GroupName="AnnotationColor"
+                                     Click="Color_Click" Tag="#FFFFD700"
+                                     Style="{StaticResource ColorSwatchButton}">
+                            <Ellipse Width="20" Height="20" Fill="#FFFFD700" />
+                        </RadioButton>
+                        <RadioButton x:Name="ColorWhite" GroupName="AnnotationColor"
+                                     IsChecked="True" Click="Color_Click" Tag="#FFFFFFFF"
+                                     Style="{StaticResource ColorSwatchButton}">
+                            <Ellipse Width="20" Height="20" Fill="#FFFFFFFF" Stroke="#FF666666" StrokeThickness="1" />
+                        </RadioButton>
+                        <RadioButton x:Name="ColorBlue" GroupName="AnnotationColor"
+                                     Click="Color_Click" Tag="#FF3399FF"
+                                     Style="{StaticResource ColorSwatchButton}">
+                            <Ellipse Width="20" Height="20" Fill="#FF3399FF" />
+                        </RadioButton>
+                        <RadioButton x:Name="ColorGreen" GroupName="AnnotationColor"
+                                     Click="Color_Click" Tag="#FF33CC66"
+                                     Style="{StaticResource ColorSwatchButton}">
+                            <Ellipse Width="20" Height="20" Fill="#FF33CC66" />
+                        </RadioButton>
+                    </StackPanel>
+
+                    <!-- Separator -->
+                    <Rectangle Width="1" Height="28" Fill="{StaticResource BorderBrush}" Margin="10,0" VerticalAlignment="Center" />
+
+                    <!-- Font Family -->
+                    <ComboBox x:Name="FontFamilyCombo" Width="130"
+                              SelectionChanged="FontFamilyCombo_Changed"
+                              Style="{StaticResource DarkComboBox}"
+                              Margin="0,0,8,0">
+                        <ComboBoxItem Content="Segoe UI" FontFamily="Segoe UI" IsSelected="True" />
+                        <ComboBoxItem Content="Arial" FontFamily="Arial" />
+                        <ComboBoxItem Content="Consolas" FontFamily="Consolas" />
+                        <ComboBoxItem Content="Times New Roman" FontFamily="Times New Roman" />
+                        <ComboBoxItem Content="Comic Sans MS" FontFamily="Comic Sans MS" />
+                    </ComboBox>
+
+                    <!-- Font size -->
+                    <TextBlock Text="Aa" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="13" />
+                    <ComboBox x:Name="FontSizeCombo" Width="52" SelectedIndex="1"
+                              SelectionChanged="FontSizeCombo_Changed"
+                              Style="{StaticResource DarkComboBox}"
+                              Margin="0,0,8,0">
+                        <ComboBoxItem Content="12" />
+                        <ComboBoxItem Content="16" />
+                        <ComboBoxItem Content="20" />
+                        <ComboBoxItem Content="24" />
+                        <ComboBoxItem Content="32" />
+                    </ComboBox>
+
+                    <!-- Separator -->
+                    <Rectangle Width="1" Height="28" Fill="{StaticResource BorderBrush}" Margin="10,0" VerticalAlignment="Center" />
+
+                    <!-- Undo -->
+                    <Button x:Name="UndoBtn" Content="↩ Undo" Style="{StaticResource DarkButton}"
+                            Click="UndoBtn_Click" Margin="0,0,6,0"
+                            ToolTip="Undo (Ctrl+Z)" />
+
+                    <!-- Copy -->
+                    <Button x:Name="CopyBtn" Content="📋 Copy" Style="{StaticResource DarkButton}"
+                            Click="CopyBtn_Click" Margin="0,0,6,0" ToolTip="Copy to clipboard" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Canvas area -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto"
+                      Background="{StaticResource BgBrush}">
+            <Canvas x:Name="AnnotationCanvas"
+                    ClipToBounds="True"
+                    MouseLeftButtonDown="Canvas_MouseLeftButtonDown"
+                    MouseMove="Canvas_MouseMove"
+                    MouseLeftButtonUp="Canvas_MouseLeftButtonUp"
+                    Background="Transparent">
+                <Image x:Name="ScreenshotImage"
+                       Stretch="None"
+                       Canvas.Left="0" Canvas.Top="0" />
+            </Canvas>
+        </ScrollViewer>
+    </Grid>
+</Window>

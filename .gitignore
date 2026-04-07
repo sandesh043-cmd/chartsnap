@@ -1,0 +1,79 @@
+## .NET / Visual Studio build output
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Ll]og/
+[Ll]ogs/
+publish/
+publish[0-9]*/
+installer_output/
+
+## Visual Studio user files
+.vs/
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.userprefs
+
+## Rider / JetBrains
+.idea/
+*.DotSettings.user
+
+## VS Code
+.vscode/
+
+## NuGet
+*.nupkg
+*.snupkg
+**/packages/*
+!**/packages/build/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+## MSBuild Binary and Structured Log
+*.binlog
+
+## Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]uild[Ll]og.*
+
+## ReSharper
+_ReSharper*/
+*.[Rr]e[Ss]harper
+
+## TestResults
+[Tt]est[Rr]esult*/
+
+## DotCover
+*.dotCover
+
+## OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+## Local Claude / agent state
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+## Secrets and environment
+*.pfx
+*.pem
+*.key
+appsettings.*.json
+!appsettings.json
+secrets.json
