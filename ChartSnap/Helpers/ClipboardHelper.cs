@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -28,16 +30,16 @@ public static class ClipboardHelper
                 // Use MemoryStream that stays open for clipboard
                 var pngStream = new MemoryStream(pngData);
                 data.SetData("PNG", pngStream, false);
+
+                // 3. Set as file drop with temp file - best compatibility for Discord/WhatsApp
+                var tempFile = CreateTempPngFile(pngData);
+                if (tempFile != null)
+                {
+                    data.SetData(DataFormats.FileDrop, new[] { tempFile });
+                }
             }
 
-            // 3. Set as file drop with temp file - best compatibility for Discord/WhatsApp
-            var tempFile = CreateTempPngFile(standardBitmap);
-            if (tempFile != null)
-            {
-                data.SetData(DataFormats.FileDrop, new[] { tempFile });
-            }
-
-            Clipboard.SetDataObject(data, true);
+            SetClipboardData(data);
         }
         catch
         {
@@ -50,6 +52,24 @@ public static class ClipboardHelper
             catch
             {
                 // Give up silently
+            }
+        }
+    }
+
+    private static void SetClipboardData(DataObject data)
+    {
+        const int maxAttempts = 4;
+
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                Clipboard.SetDataObject(data, true);
+                return;
+            }
+            catch (ExternalException) when (attempt < maxAttempts)
+            {
+                Thread.Sleep(40);
             }
         }
     }
@@ -95,7 +115,7 @@ public static class ClipboardHelper
         }
     }
 
-    private static string? CreateTempPngFile(BitmapSource bitmap)
+    private static string? CreateTempPngFile(byte[] pngData)
     {
         try
         {
@@ -107,14 +127,14 @@ public static class ClipboardHelper
             {
                 foreach (var file in Directory.GetFiles(tempDir, "*.png"))
                 {
-                    if (File.GetCreationTime(file) < DateTime.Now.AddHours(-1))
+                    if (File.GetCreationTimeUtc(file) < DateTime.UtcNow.AddHours(-1))
                         File.Delete(file);
                 }
             }
             catch { }
 
-            var tempFile = Path.Combine(tempDir, $"clipboard_{DateTime.Now:yyyyMMdd_HHmmss}.png");
-            SaveToPng(bitmap, tempFile);
+            var tempFile = Path.Combine(tempDir, $"clipboard_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}.png");
+            File.WriteAllBytes(tempFile, pngData);
             return tempFile;
         }
         catch

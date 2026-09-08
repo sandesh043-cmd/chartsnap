@@ -16,6 +16,9 @@ public class SettingsService
 
     public AppSettings Settings { get; private set; } = new();
 
+    private static string DefaultSaveFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+
     public void Load()
     {
         try
@@ -33,11 +36,10 @@ public class SettingsService
 
         if (string.IsNullOrWhiteSpace(Settings.SaveFolder))
         {
-            Settings.SaveFolder = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+            Settings.SaveFolder = DefaultSaveFolder;
         }
 
-        Directory.CreateDirectory(Settings.SaveFolder);
+        EnsureSaveFolder();
     }
 
     public void Save()
@@ -81,8 +83,33 @@ public class SettingsService
 
     public string GetNextFilePath()
     {
-        Directory.CreateDirectory(Settings.SaveFolder);
-        var filename = $"ChartSnap_{DateTime.Now:yyyyMMdd_HHmmss}.png";
-        return Path.Combine(Settings.SaveFolder, filename);
+        EnsureSaveFolder();
+
+        var baseName = $"ChartSnap_{DateTime.Now:yyyyMMdd_HHmmss_fff}";
+        var filePath = Path.Combine(Settings.SaveFolder, $"{baseName}.png");
+        if (!File.Exists(filePath))
+            return filePath;
+
+        for (var i = 1; i < 1000; i++)
+        {
+            filePath = Path.Combine(Settings.SaveFolder, $"{baseName}_{i}.png");
+            if (!File.Exists(filePath))
+                return filePath;
+        }
+
+        return Path.Combine(Settings.SaveFolder, $"ChartSnap_{Guid.NewGuid():N}.png");
+    }
+
+    private void EnsureSaveFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(Settings.SaveFolder);
+        }
+        catch
+        {
+            Settings.SaveFolder = DefaultSaveFolder;
+            Directory.CreateDirectory(Settings.SaveFolder);
+        }
     }
 }

@@ -1,9 +1,11 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using ChartSnap.Helpers;
 
 namespace ChartSnap.Views;
@@ -18,6 +20,8 @@ public partial class RegionSelectWindow : Window
     private int _physicalTop;
     private int _physicalWidth;
     private int _physicalHeight;
+    private Rect _activeMonitorBounds;
+    private bool _hasActiveMonitorBounds;
 
     public event Action<Rect>? RegionSelected;
 
@@ -43,6 +47,11 @@ public partial class RegionSelectWindow : Window
         Loaded += OnWindowLoaded;
     }
 
+    public RegionSelectWindow(BitmapSource frozenScreen) : this()
+    {
+        FrozenBackground.Source = frozenScreen;
+    }
+
     private void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
         // Get the window handle
@@ -65,6 +74,56 @@ public partial class RegionSelectWindow : Window
     {
         NativeMethods.GetCursorPos(out NativeMethods.POINT pt);
         return new Point(pt.X, pt.Y);
+    }
+
+    private Rect GetVirtualScreenBounds()
+    {
+        return new Rect(_physicalLeft, _physicalTop, _physicalWidth, _physicalHeight);
+    }
+
+    private Rect GetMonitorPhysicalBounds(Point physicalPoint)
+    {
+        var pt = new NativeMethods.POINT { X = (int)physicalPoint.X, Y = (int)physicalPoint.Y };
+        var hMonitor = NativeMethods.MonitorFromPoint(pt, NativeMethods.MONITOR_DEFAULTTONEAREST);
+
+        if (hMonitor != IntPtr.Zero)
+        {
+            var info = new NativeMethods.MONITORINFO
+            {
+                cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>()
+            };
+
+            if (NativeMethods.GetMonitorInfo(hMonitor, ref info))
+            {
+                return new Rect(
+                    info.rcMonitor.Left,
+                    info.rcMonitor.Top,
+                    info.rcMonitor.Width,
+                    info.rcMonitor.Height);
+            }
+        }
+
+        return GetVirtualScreenBounds();
+    }
+
+    private Point ClampToActiveMonitor(Point physicalPoint)
+    {
+        if (!_hasActiveMonitorBounds)
+            return physicalPoint;
+
+        return new Point(
+            Math.Clamp(physicalPoint.X, _activeMonitorBounds.Left, _activeMonitorBounds.Right),
+            Math.Clamp(physicalPoint.Y, _activeMonitorBounds.Top, _activeMonitorBounds.Bottom));
+    }
+
+    private Rect GetSelectionBounds(Point currentPhysicalPoint)
+    {
+        var clampedPoint = ClampToActiveMonitor(currentPhysicalPoint);
+        var x = Math.Min(_startPoint.X, clampedPoint.X);
+        var y = Math.Min(_startPoint.Y, clampedPoint.Y);
+        var w = Math.Abs(clampedPoint.X - _startPoint.X);
+        var h = Math.Abs(clampedPoint.Y - _startPoint.Y);
+        return new Rect(x, y, w, h);
     }
 
     // Get DPI scale at a specific physical point
@@ -107,11 +166,13 @@ public partial class RegionSelectWindow : Window
 
         // Use native API to get cursor position in physical pixels
         var cursorPhysical = GetCursorPhysicalPosition();
-        _startPoint = cursorPhysical; // Store in physical pixels
+        _activeMonitorBounds = GetMonitorPhysicalBounds(cursorPhysical);
+        _hasActiveMonitorBounds = true;
+        _startPoint = ClampToActiveMonitor(cursorPhysical); // Store in physical pixels
         _isDragging = true;
 
         // Convert to window coordinates for display
-        var windowPoint = PhysicalToWindowRelative(cursorPhysical);
+        var windowPoint = PhysicalToWindowRelative(_startPoint);
         Canvas.SetLeft(SelectionRect, windowPoint.X);
         Canvas.SetTop(SelectionRect, windowPoint.Y);
         SelectionRect.Width = 0;
@@ -126,17 +187,11 @@ public partial class RegionSelectWindow : Window
         base.OnMouseMove(e);
         if (!_isDragging) return;
 
-        var cursorPhysical = GetCursorPhysicalPosition();
-
-        // Calculate dimensions in physical pixels
-        var physicalX = Math.Min(_startPoint.X, cursorPhysical.X);
-        var physicalY = Math.Min(_startPoint.Y, cursorPhysical.Y);
-        var physicalW = Math.Abs(cursorPhysical.X - _startPoint.X);
-        var physicalH = Math.Abs(cursorPhysical.Y - _startPoint.Y);
+        var selectionBounds = GetSelectionBounds(GetCursorPhysicalPosition());
 
         // Convert to window coordinates for display
-        var topLeft = PhysicalToWindowRelative(new Point(physicalX, physicalY));
-        var bottomRight = PhysicalToWindowRelative(new Point(physicalX + physicalW, physicalY + physicalH));
+        var topLeft = PhysicalToWindowRelative(new Point(selectionBounds.X, selectionBounds.Y));
+        var bottomRight = PhysicalToWindowRelative(new Point(selectionBounds.Right, selectionBounds.Bottom));
 
         Canvas.SetLeft(SelectionRect, topLeft.X);
         Canvas.SetTop(SelectionRect, topLeft.Y);
@@ -144,7 +199,7 @@ public partial class RegionSelectWindow : Window
         SelectionRect.Height = Math.Max(0, bottomRight.Y - topLeft.Y);
 
         // Show physical pixel dimensions (what the user actually captures)
-        SizeText.Text = $"{(int)physicalW} × {(int)physicalH}";
+        SizeText.Text = $"{(int)selectionBounds.Width} x {(int)selectionBounds.Height}";
         Canvas.SetLeft(SizeLabel, topLeft.X);
         Canvas.SetTop(SizeLabel, bottomRight.Y + 4);
         SizeLabel.Visibility = Visibility.Visible;
@@ -157,20 +212,16 @@ public partial class RegionSelectWindow : Window
         _isDragging = false;
         ReleaseMouseCapture();
 
-        var cursorPhysical = GetCursorPhysicalPosition();
-
         // Calculate final region in physical pixels
-        var x = Math.Min(_startPoint.X, cursorPhysical.X);
-        var y = Math.Min(_startPoint.Y, cursorPhysical.Y);
-        var w = Math.Abs(cursorPhysical.X - _startPoint.X);
-        var h = Math.Abs(cursorPhysical.Y - _startPoint.Y);
+        var selectionBounds = GetSelectionBounds(GetCursorPhysicalPosition());
+        _hasActiveMonitorBounds = false;
 
         Close();
 
-        if (w > 1 && h > 1)
+        if (selectionBounds.Width > 1 && selectionBounds.Height > 1)
         {
             // Return the region in physical screen coordinates
-            RegionSelected?.Invoke(new Rect(x, y, w, h));
+            RegionSelected?.Invoke(selectionBounds);
         }
     }
 }

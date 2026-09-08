@@ -10,6 +10,11 @@
         WindowState="Normal"
         ResizeMode="NoResize">
     <Grid>
+        <Image x:Name="FrozenBackground"
+               Stretch="Fill"
+               SnapsToDevicePixels="True"
+               RenderOptions.BitmapScalingMode="NearestNeighbor" />
+
         <!-- Semi-transparent overlay -->
         <Rectangle x:Name="Overlay" Fill="#44000000" />
 

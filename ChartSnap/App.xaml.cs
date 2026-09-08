@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using ChartSnap.Helpers;
@@ -15,10 +16,13 @@ public partial class App : Application
     private Forms.NotifyIcon? _trayIcon;
     private HotkeyService? _hotkeyService;
     private ScreenCaptureService _captureService = new();
-    private TimestampService _timestampService = new();
     private SettingsService _settingsService = new();
     private Window? _hiddenWindow;
     private Mutex? _mutex;
+    private bool _isPreparingCapture;
+    private BitmapSource? _preControlCapture;
+    private System.Drawing.Rectangle _preControlCaptureBounds;
+    private long _preControlCaptureTick;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -110,23 +114,82 @@ public partial class App : Application
         _hiddenWindow.Hide();
 
         _hotkeyService = new HotkeyService();
+        _hotkeyService.ControlPressed += CaptureBeforeControlReachesTradingView;
         _hotkeyService.HotkeyPressed += OnHotkey;
         _hotkeyService.Register(_hiddenWindow);
     }
 
-    private void OnHotkey(CaptureMode mode)
+    private void CaptureBeforeControlReachesTradingView()
     {
+        _preControlCapture = null;
+
+        if (_isPreparingCapture || !IsTradingViewForeground())
+            return;
+
+        try
+        {
+            _preControlCapture = _captureService.CaptureFullScreen(out _preControlCaptureBounds);
+            _preControlCaptureTick = Environment.TickCount64;
+        }
+        catch
+        {
+            _preControlCapture = null;
+        }
+    }
+
+    private static bool IsTradingViewForeground()
+    {
+        var foregroundWindow = NativeMethods.GetForegroundWindow();
+        if (foregroundWindow == IntPtr.Zero ||
+            NativeMethods.GetWindowThreadProcessId(foregroundWindow, out var processId) == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)processId);
+            return string.Equals(process.ProcessName, "TradingView", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private async void OnHotkey(CaptureMode mode)
+    {
+        if (_isPreparingCapture)
+            return;
+
+        _isPreparingCapture = true;
         try
         {
             if (mode == CaptureMode.Region)
             {
-                var regionWindow = new RegionSelectWindow();
+                var frozenScreen = _preControlCapture;
+                var frozenBounds = _preControlCaptureBounds;
+                var captureAge = Environment.TickCount64 - _preControlCaptureTick;
+                _preControlCapture = null;
+
+                if (frozenScreen == null || captureAge < 0 || captureAge > 3000)
+                {
+                    await RestoreHoverAfterShortcutAsync();
+                    frozenScreen = _captureService.CaptureFullScreen(out frozenBounds);
+                }
+
+                var regionWindow = new RegionSelectWindow(frozenScreen);
                 regionWindow.RegionSelected += (rect) =>
                 {
                     if (rect.Width > 1 && rect.Height > 1)
                     {
-                        var bitmap = _captureService.CaptureRegion(
-                            (int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height);
+                        var selectedBounds = new System.Drawing.Rectangle(
+                            (int)rect.X,
+                            (int)rect.Y,
+                            (int)rect.Width,
+                            (int)rect.Height);
+                        var bitmap = _captureService.CropCapture(
+                            frozenScreen, frozenBounds, selectedBounds);
                         ProcessCapture(bitmap);
                     }
                 };
@@ -148,22 +211,62 @@ public partial class App : Application
             _trayIcon?.ShowBalloonTip(2000, "ChartSnap Error",
                 $"Capture failed: {ex.Message}", Forms.ToolTipIcon.Error);
         }
+        finally
+        {
+            _isPreparingCapture = false;
+        }
+    }
+
+    private static async Task RestoreHoverAfterShortcutAsync()
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            var controlDown = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_CONTROL) & 0x8000) != 0;
+            var printScreenDown = (NativeMethods.GetAsyncKeyState((int)NativeMethods.VK_SNAPSHOT) & 0x8000) != 0;
+            if (!controlDown && !printScreenDown)
+                break;
+
+            await Task.Delay(10);
+        }
+
+        if (NativeMethods.GetCursorPos(out var cursor))
+        {
+            var virtualLeft = NativeMethods.GetSystemMetrics(NativeMethods.SM_XVIRTUALSCREEN);
+            var virtualWidth = NativeMethods.GetSystemMetrics(NativeMethods.SM_CXVIRTUALSCREEN);
+            if (virtualWidth > 1)
+            {
+                var virtualRight = virtualLeft + virtualWidth - 1;
+                var nudgeX = cursor.X < virtualRight ? cursor.X + 1 : cursor.X - 1;
+                if (NativeMethods.SetCursorPos(nudgeX, cursor.Y))
+                {
+                    await Task.Delay(16);
+                    NativeMethods.SetCursorPos(cursor.X, cursor.Y);
+                }
+            }
+        }
+
+        await Task.Delay(60);
     }
 
     private void ProcessCapture(BitmapSource capture)
     {
-        // Apply timestamp
-        var stamped = _timestampService.ApplyTimestamp(capture);
-
         // Save to file
         var filePath = _settingsService.GetNextFilePath();
-        ClipboardHelper.SaveToPng(stamped, filePath);
+        try
+        {
+            ClipboardHelper.SaveToPng(capture, filePath);
+        }
+        catch (Exception ex)
+        {
+            _trayIcon?.ShowBalloonTip(2500, "ChartSnap Save Warning",
+                $"Screenshot captured, but saving failed: {ex.Message}", Forms.ToolTipIcon.Warning);
+        }
 
         // Copy to clipboard
-        ClipboardHelper.CopyToClipboard(stamped);
+        ClipboardHelper.CopyToClipboard(capture);
 
         // Open annotation editor
-        var editor = new AnnotationWindow(stamped, filePath);
+        var editor = new AnnotationWindow(capture, filePath);
         editor.Show();
         editor.Activate();
     }

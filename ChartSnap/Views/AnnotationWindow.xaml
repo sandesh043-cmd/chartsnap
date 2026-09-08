@@ -6,6 +6,11 @@
         Background="{StaticResource BgBrush}"
         WindowStartupLocation="CenterScreen"
         WindowState="Maximized"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.ClearTypeHint="Enabled"
         KeyDown="Window_KeyDown">
 
     <Grid>
@@ -150,12 +155,17 @@
                       Background="{StaticResource BgBrush}">
             <Canvas x:Name="AnnotationCanvas"
                     ClipToBounds="True"
+                    UseLayoutRounding="True"
+                    SnapsToDevicePixels="True"
                     MouseLeftButtonDown="Canvas_MouseLeftButtonDown"
                     MouseMove="Canvas_MouseMove"
                     MouseLeftButtonUp="Canvas_MouseLeftButtonUp"
                     Background="Transparent">
                 <Image x:Name="ScreenshotImage"
                        Stretch="None"
+                       UseLayoutRounding="True"
+                       SnapsToDevicePixels="True"
+                       RenderOptions.BitmapScalingMode="NearestNeighbor"
                        Canvas.Left="0" Canvas.Top="0" />
             </Canvas>
         </ScrollViewer>

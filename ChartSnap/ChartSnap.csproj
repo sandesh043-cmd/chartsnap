@@ -8,6 +8,7 @@
     <AssemblyName>ChartSnap</AssemblyName>
     <RootNamespace>ChartSnap</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
   </PropertyGroup>

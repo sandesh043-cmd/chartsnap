@@ -77,3 +77,17 @@ CLAUDE.local.md
 appsettings.*.json
 !appsettings.json
 secrets.json
+
+# Private workspace state and user data
+.codex/
+.agents/
+AGENTS.md
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+settings.json
+/captures/
+/Screenshots/
+ChartSnap_*.png
